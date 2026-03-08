@@ -1,221 +1,345 @@
-import { View, Text, StyleSheet, Pressable, Animated, ScrollView } from 'react-native';
+import { View, Text, StyleSheet, Pressable, Animated, Easing, ScrollView } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import LogoHeader from '../../components/LogoHeader';
+import SciRevLogo from '../../components/SciRevLogo';
 import { Colors, Spacing, Radius } from '../../constants/theme';
 import { demoPublications, demoExpertiseFields } from '../../data/demo';
 
-type Phase = 'finding' | 'extracting' | 'building' | 'done';
+type Phase = 'analyzing' | 'found' | 'building' | 'profile';
+
+const PROFILE = {
+  name: 'Dr. Wagdi Almishri',
+  institution: 'University of Calgary',
+  hIndex: 18,
+  publications: demoPublications.length,
+  citations: 1247,
+  fields: demoExpertiseFields,
+};
 
 export default function ProfileBuildingScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const [phase, setPhase] = useState<Phase>('finding');
-  const [visiblePapers, setVisiblePapers] = useState(0);
-  const [visibleFields, setVisibleFields] = useState(0);
+  const [phase, setPhase] = useState<Phase>('analyzing');
 
-  const paperAnims = useRef(demoPublications.map(() => new Animated.Value(0))).current;
-  const fieldAnims = useRef(demoExpertiseFields.map(() => new Animated.Value(0))).current;
-  const phaseAnim = useRef(new Animated.Value(0)).current;
-  const doneAnim = useRef(new Animated.Value(0)).current;
-  const btnAnim = useRef(new Animated.Value(0)).current;
-  const scrollRef = useRef<ScrollView>(null);
+  // Animations for status text
+  const textFade = useRef(new Animated.Value(0)).current;
+  // Animations for profile card
+  const profileFade = useRef(new Animated.Value(0)).current;
+  const profileSlide = useRef(new Animated.Value(40)).current;
+  const avatarScale = useRef(new Animated.Value(0)).current;
+  const nameSlide = useRef(new Animated.Value(20)).current;
+  const nameFade = useRef(new Animated.Value(0)).current;
+  const statsSlide = useRef(new Animated.Value(20)).current;
+  const statsFade = useRef(new Animated.Value(0)).current;
+  const tagsFade = useRef(new Animated.Value(0)).current;
+  const pubsFade = useRef(new Animated.Value(0)).current;
+  const pubsSlide = useRef(new Animated.Value(20)).current;
+  const btnFade = useRef(new Animated.Value(0)).current;
+  const btnSlide = useRef(new Animated.Value(20)).current;
+  const checkScale = useRef(new Animated.Value(0)).current;
+  const ringRotate = useRef(new Animated.Value(0)).current;
+  const glowPulse = useRef(new Animated.Value(0.3)).current;
+
+  // Spinning ring during loading phases
+  useEffect(() => {
+    if (phase !== 'profile') {
+      Animated.loop(
+        Animated.timing(ringRotate, {
+          toValue: 1,
+          duration: 2000,
+          easing: Easing.linear,
+          useNativeDriver: true,
+        }),
+      ).start();
+    }
+  }, [phase]);
+
+  // Glow pulse on avatar
+  useEffect(() => {
+    if (phase === 'profile') {
+      Animated.loop(
+        Animated.sequence([
+          Animated.timing(glowPulse, {
+            toValue: 0.7,
+            duration: 1500,
+            easing: Easing.inOut(Easing.ease),
+            useNativeDriver: true,
+          }),
+          Animated.timing(glowPulse, {
+            toValue: 0.3,
+            duration: 1500,
+            easing: Easing.inOut(Easing.ease),
+            useNativeDriver: true,
+          }),
+        ]),
+      ).start();
+    }
+  }, [phase]);
+
+  const fadeInText = () =>
+    Animated.timing(textFade, {
+      toValue: 1,
+      duration: 400,
+      useNativeDriver: true,
+    });
+
+  const fadeOutText = () =>
+    Animated.timing(textFade, {
+      toValue: 0,
+      duration: 300,
+      useNativeDriver: true,
+    });
 
   useEffect(() => {
-    // Phase 1: "Finding..." with a pause
-    Animated.timing(phaseAnim, {
-      toValue: 1,
-      duration: 500,
-      useNativeDriver: true,
-    }).start();
+    // Phase 1: Analyzing profile...
+    fadeInText().start();
 
-    const timer1 = setTimeout(() => {
-      // Phase 2: "Extracting..." — papers start appearing
-      setPhase('extracting');
-      let idx = 0;
-      const paperInterval = setInterval(() => {
-        if (idx < demoPublications.length) {
-          const i = idx;
-          setVisiblePapers(i + 1);
-          Animated.spring(paperAnims[i], {
-            toValue: 1,
-            tension: 100,
-            friction: 12,
-            useNativeDriver: true,
-          }).start();
-          idx++;
-          setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 30);
-        } else {
-          clearInterval(paperInterval);
-          // Phase 3: Building profile
-          setTimeout(() => {
-            setPhase('building');
-            // Show fields one by one
-            let fi = 0;
-            const fieldInterval = setInterval(() => {
-              if (fi < demoExpertiseFields.length) {
-                const j = fi;
-                setVisibleFields(j + 1);
-                Animated.spring(fieldAnims[j], {
-                  toValue: 1,
-                  tension: 80,
-                  friction: 9,
-                  useNativeDriver: true,
-                }).start();
-                fi++;
-              } else {
-                clearInterval(fieldInterval);
-                // Phase 4: Done
-                setTimeout(() => {
-                  setPhase('done');
-                  Animated.spring(doneAnim, {
-                    toValue: 1,
-                    tension: 60,
-                    friction: 8,
-                    useNativeDriver: true,
-                  }).start();
-                  setTimeout(() => {
-                    Animated.spring(btnAnim, {
-                      toValue: 1,
-                      tension: 60,
-                      friction: 10,
-                      useNativeDriver: true,
-                    }).start();
-                  }, 300);
-                }, 400);
-              }
-            }, 200);
-          }, 600);
-        }
-      }, 100);
-    }, 1500); // Pause on "Finding..." for drama
+    const t1 = setTimeout(() => {
+      fadeOutText().start(() => {
+        setPhase('found');
+        fadeInText().start();
+      });
+    }, 1200);
 
-    return () => clearTimeout(timer1);
+    const t2 = setTimeout(() => {
+      fadeOutText().start(() => {
+        setPhase('building');
+        fadeInText().start();
+      });
+    }, 2600);
+
+    const t3 = setTimeout(() => {
+      fadeOutText().start(() => {
+        setPhase('profile');
+        // Staggered profile card animations
+        Animated.parallel([
+          Animated.timing(profileFade, { toValue: 1, duration: 500, useNativeDriver: true }),
+          Animated.timing(profileSlide, { toValue: 0, duration: 500, easing: Easing.out(Easing.back(1.2)), useNativeDriver: true }),
+        ]).start();
+
+        setTimeout(() => {
+          Animated.spring(avatarScale, { toValue: 1, tension: 60, friction: 8, useNativeDriver: true }).start();
+        }, 100);
+
+        setTimeout(() => {
+          Animated.spring(checkScale, { toValue: 1, tension: 80, friction: 6, useNativeDriver: true }).start();
+        }, 400);
+
+        setTimeout(() => {
+          Animated.parallel([
+            Animated.timing(nameFade, { toValue: 1, duration: 400, useNativeDriver: true }),
+            Animated.timing(nameSlide, { toValue: 0, duration: 400, easing: Easing.out(Easing.ease), useNativeDriver: true }),
+          ]).start();
+        }, 500);
+
+        setTimeout(() => {
+          Animated.parallel([
+            Animated.timing(statsFade, { toValue: 1, duration: 400, useNativeDriver: true }),
+            Animated.timing(statsSlide, { toValue: 0, duration: 400, easing: Easing.out(Easing.ease), useNativeDriver: true }),
+          ]).start();
+        }, 700);
+
+        setTimeout(() => {
+          Animated.timing(tagsFade, { toValue: 1, duration: 400, useNativeDriver: true }).start();
+        }, 900);
+
+        setTimeout(() => {
+          Animated.parallel([
+            Animated.timing(pubsFade, { toValue: 1, duration: 400, useNativeDriver: true }),
+            Animated.timing(pubsSlide, { toValue: 0, duration: 400, easing: Easing.out(Easing.ease), useNativeDriver: true }),
+          ]).start();
+        }, 1100);
+
+        setTimeout(() => {
+          Animated.parallel([
+            Animated.timing(btnFade, { toValue: 1, duration: 400, useNativeDriver: true }),
+            Animated.timing(btnSlide, { toValue: 0, duration: 400, easing: Easing.out(Easing.ease), useNativeDriver: true }),
+          ]).start();
+        }, 1300);
+      });
+    }, 4000);
+
+    return () => {
+      clearTimeout(t1);
+      clearTimeout(t2);
+      clearTimeout(t3);
+    };
   }, []);
 
-  const statusIcon = phase === 'done' ? 'checkmark-circle' : 'ellipse';
-  const statusColor = phase === 'done' ? Colors.success : Colors.purple;
   const statusText = {
-    finding: 'Finding your publications...',
-    extracting: `Extracting ${visiblePapers} of ${demoPublications.length} publications...`,
+    analyzing: 'Analyzing profile...',
+    found: `Found ${PROFILE.publications} publications...`,
     building: 'Building expertise profile...',
-    done: `Profile created — ${demoExpertiseFields.length} fields detected`,
+    profile: '',
   }[phase];
 
+  const spin = ringRotate.interpolate({
+    inputRange: [0, 1],
+    outputRange: ['0deg', '360deg'],
+  });
+
+  // Loading phases — centered text with spinner
+  if (phase !== 'profile') {
+    return (
+      <View style={[styles.container, { paddingTop: insets.top }]}>
+        <View style={styles.centerWrap}>
+          {/* Spinning ring */}
+          <Animated.View style={[styles.spinnerRing, { transform: [{ rotate: spin }] }]}>
+            <View style={styles.spinnerArc} />
+          </Animated.View>
+
+          <Animated.Text style={[styles.centerText, { opacity: textFade }]}>
+            {statusText}
+          </Animated.Text>
+        </View>
+      </View>
+    );
+  }
+
+  // Show top 5 recent publications
+  const recentPubs = demoPublications.slice(0, 5);
+
+  // Profile card phase
   return (
     <View style={[styles.container, { paddingTop: insets.top }]}>
-      <LogoHeader />
-
-      {/* Status indicator */}
-      <Animated.View
-        style={[
-          styles.status,
-          {
-            opacity: phaseAnim,
-            transform: [
-              { translateY: phaseAnim.interpolate({ inputRange: [0, 1], outputRange: [-8, 0] }) },
-            ],
-          },
-        ]}
-      >
-        <View style={[styles.statusDot, { backgroundColor: statusColor }]}>
-          {phase === 'done' ? (
-            <Ionicons name="checkmark" size={12} color="#FFF" />
-          ) : (
-            <View style={[styles.pulsingDot, { backgroundColor: statusColor }]} />
-          )}
-        </View>
-        <Text style={[styles.statusText, phase === 'done' && { color: Colors.success }]}>
-          {statusText}
-        </Text>
-      </Animated.View>
-
-      {/* Expertise tags (appear in building phase) */}
-      {visibleFields > 0 && (
-        <View style={styles.tags}>
-          {demoExpertiseFields.slice(0, visibleFields).map((field, i) => (
-            <Animated.View
-              key={field}
-              style={[
-                styles.tag,
-                {
-                  opacity: fieldAnims[i],
-                  transform: [
-                    {
-                      scale: fieldAnims[i].interpolate({
-                        inputRange: [0, 1],
-                        outputRange: [0.6, 1],
-                      }),
-                    },
-                  ],
-                },
-              ]}
-            >
-              <Text style={styles.tagText}>{field}</Text>
-            </Animated.View>
-          ))}
-        </View>
-      )}
-
-      {/* Papers list */}
       <ScrollView
-        ref={scrollRef}
-        style={styles.list}
-        contentContainerStyle={styles.listContent}
+        style={styles.scrollView}
+        contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
       >
-        {demoPublications.slice(0, visiblePapers).map((pub, i) => (
-          <Animated.View
-            key={i}
-            style={[
-              styles.paperRow,
-              {
-                opacity: paperAnims[i],
-                transform: [
-                  {
-                    translateY: paperAnims[i].interpolate({
-                      inputRange: [0, 1],
-                      outputRange: [12, 0],
-                    }),
-                  },
-                ],
-              },
-            ]}
-          >
-            <View style={styles.paperBullet} />
-            <View style={styles.paperInfo}>
-              <Text style={styles.paperTitle} numberOfLines={1}>{pub.title}</Text>
-              <Text style={styles.paperMeta}>{pub.journal} · {pub.year}</Text>
-            </View>
-          </Animated.View>
-        ))}
-      </ScrollView>
-
-      {/* Done state + CTA */}
-      {phase === 'done' && (
         <Animated.View
           style={[
-            styles.bottom,
+            styles.profileWrap,
             {
-              paddingBottom: insets.bottom + Spacing.lg,
-              opacity: btnAnim,
-              transform: [
-                { translateY: btnAnim.interpolate({ inputRange: [0, 1], outputRange: [20, 0] }) },
-              ],
+              opacity: profileFade,
+              transform: [{ translateY: profileSlide }],
             },
           ]}
         >
-          <Pressable
-            style={({ pressed }) => [styles.ctaBtn, pressed && styles.pressed]}
-            onPress={() => router.push('/reviewer/dashboard')}
+          {/* Avatar with glow */}
+          <View style={styles.avatarSection}>
+            <Animated.View style={[styles.avatarGlow, { opacity: glowPulse }]} />
+            <Animated.View style={[styles.avatarCircle, { transform: [{ scale: avatarScale }] }]}>
+              <Ionicons name="person" size={48} color={Colors.purple} />
+            </Animated.View>
+            {/* Check badge */}
+            <Animated.View style={[styles.checkBadge, { transform: [{ scale: checkScale }] }]}>
+              <Ionicons name="checkmark-circle" size={28} color={Colors.success} />
+            </Animated.View>
+          </View>
+
+          {/* Profile Created label */}
+          <Animated.Text
+            style={[
+              styles.createdLabel,
+              { opacity: nameFade, transform: [{ translateY: nameSlide }] },
+            ]}
           >
-            <Text style={styles.ctaBtnText}>Go to Dashboard</Text>
-            <Ionicons name="arrow-forward" size={18} color={Colors.bg} />
-          </Pressable>
+            Profile Created!
+          </Animated.Text>
+
+          {/* Name + Institution */}
+          <Animated.View
+            style={[
+              styles.nameSection,
+              { opacity: nameFade, transform: [{ translateY: nameSlide }] },
+            ]}
+          >
+            <Text style={styles.profileName}>{PROFILE.name}</Text>
+            <View style={styles.instRow}>
+              <Ionicons name="school-outline" size={14} color={Colors.textMuted} />
+              <Text style={styles.profileInst}>{PROFILE.institution}</Text>
+            </View>
+          </Animated.View>
+
+          {/* Stats row */}
+          <Animated.View
+            style={[
+              styles.statsRow,
+              { opacity: statsFade, transform: [{ translateY: statsSlide }] },
+            ]}
+          >
+            <View style={styles.statItem}>
+              <Ionicons name="document-text-outline" size={20} color={Colors.purple} />
+              <Text style={styles.statValue}>{PROFILE.publications}</Text>
+              <Text style={styles.statLabel}>Publications</Text>
+            </View>
+            <View style={styles.statDivider} />
+            <View style={styles.statItem}>
+              <Ionicons name="trending-up-outline" size={20} color={Colors.cta} />
+              <Text style={styles.statValue}>{PROFILE.hIndex}</Text>
+              <Text style={styles.statLabel}>h-index</Text>
+            </View>
+            <View style={styles.statDivider} />
+            <View style={styles.statItem}>
+              <Ionicons name="chatbubbles-outline" size={20} color={Colors.warning} />
+              <Text style={styles.statValue}>{PROFILE.citations.toLocaleString()}</Text>
+              <Text style={styles.statLabel}>Citations</Text>
+            </View>
+          </Animated.View>
+
+          {/* Expertise tags */}
+          <Animated.View style={[styles.tagsSection, { opacity: tagsFade }]}>
+            <Text style={styles.tagsLabel}>Expertise</Text>
+            <View style={styles.tagsWrap}>
+              {PROFILE.fields.map((field) => (
+                <View key={field} style={styles.tag}>
+                  <Ionicons name="flask-outline" size={12} color={Colors.purple} />
+                  <Text style={styles.tagText}>{field}</Text>
+                </View>
+              ))}
+            </View>
+          </Animated.View>
+
+          {/* Recent Publications */}
+          <Animated.View
+            style={[
+              styles.pubsSection,
+              { opacity: pubsFade, transform: [{ translateY: pubsSlide }] },
+            ]}
+          >
+            <Text style={styles.pubsSectionLabel}>Recent Publications</Text>
+            {recentPubs.map((pub, i) => (
+              <View key={i} style={styles.pubCard}>
+                <View style={styles.pubIconWrap}>
+                  <Ionicons name="document-text" size={16} color={Colors.purple} />
+                </View>
+                <View style={styles.pubInfo}>
+                  <Text style={styles.pubTitle} numberOfLines={2}>{pub.title}</Text>
+                  <View style={styles.pubMetaRow}>
+                    <Ionicons name="book-outline" size={11} color={Colors.textDim} />
+                    <Text style={styles.pubJournal}>{pub.journal}</Text>
+                    <View style={styles.pubDot} />
+                    <Text style={styles.pubYear}>{pub.year}</Text>
+                  </View>
+                </View>
+              </View>
+            ))}
+          </Animated.View>
         </Animated.View>
-      )}
+      </ScrollView>
+
+      {/* CTA */}
+      <Animated.View
+        style={[
+          styles.bottom,
+          {
+            paddingBottom: insets.bottom + Spacing.lg,
+            opacity: btnFade,
+            transform: [{ translateY: btnSlide }],
+          },
+        ]}
+      >
+        <Pressable
+          style={({ pressed }) => [styles.ctaBtn, pressed && styles.pressed]}
+          onPress={() => router.push('/reviewer/dashboard')}
+        >
+          <Text style={styles.ctaBtnText}>Go to Dashboard</Text>
+          <Ionicons name="arrow-forward" size={18} color={Colors.bg} />
+        </Pressable>
+      </Animated.View>
     </View>
   );
 }
@@ -225,42 +349,171 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: Colors.bg,
   },
-  status: {
-    flexDirection: 'row',
+
+  /* ─── Loading / center text ─── */
+  centerWrap: {
+    flex: 1,
     alignItems: 'center',
-    paddingHorizontal: Spacing.lg,
-    marginBottom: Spacing.md,
-    gap: Spacing.sm + 2,
+    justifyContent: 'center',
+    gap: 32,
   },
-  statusDot: {
-    width: 22,
-    height: 22,
-    borderRadius: 11,
+  spinnerRing: {
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    borderWidth: 3,
+    borderColor: 'rgba(139, 92, 246, 0.15)',
+    borderTopColor: Colors.purple,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  pulsingDot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-  },
-  statusText: {
-    fontSize: 14,
+  spinnerArc: {},
+  centerText: {
+    fontSize: 17,
+    fontWeight: '600',
     color: Colors.textSecondary,
-    fontWeight: '500',
+    letterSpacing: 0.2,
+  },
+
+  /* ─── Profile card ─── */
+  scrollView: {
     flex: 1,
   },
-  tags: {
+  scrollContent: {
+    paddingBottom: Spacing.md,
+  },
+  profileWrap: {
+    alignItems: 'center',
+    paddingTop: 48,
+    paddingHorizontal: Spacing.lg,
+  },
+
+  /* Avatar */
+  avatarSection: {
+    width: 110,
+    height: 110,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 16,
+  },
+  avatarGlow: {
+    position: 'absolute',
+    width: 120,
+    height: 120,
+    borderRadius: 60,
+    backgroundColor: Colors.purpleGlow,
+  },
+  avatarCircle: {
+    width: 100,
+    height: 100,
+    borderRadius: 50,
+    backgroundColor: Colors.card,
+    borderWidth: 2,
+    borderColor: Colors.purpleBorder,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  checkBadge: {
+    position: 'absolute',
+    bottom: 2,
+    right: 2,
+    backgroundColor: Colors.bg,
+    borderRadius: 14,
+  },
+
+  /* Created label */
+  createdLabel: {
+    fontSize: 22,
+    fontWeight: '700',
+    color: Colors.success,
+    marginBottom: 20,
+    letterSpacing: 0.3,
+  },
+
+  /* Name */
+  nameSection: {
+    alignItems: 'center',
+    marginBottom: 28,
+  },
+  profileName: {
+    fontSize: 20,
+    fontWeight: '700',
+    color: Colors.text,
+    marginBottom: 6,
+  },
+  instRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  profileInst: {
+    fontSize: 14,
+    color: Colors.textMuted,
+    fontWeight: '500',
+  },
+
+  /* Stats */
+  statsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: Colors.card,
+    borderRadius: Radius.lg,
+    borderWidth: 1,
+    borderColor: Colors.cardBorder,
+    paddingVertical: 18,
+    paddingHorizontal: 12,
+    marginBottom: 28,
+    width: '100%',
+  },
+  statItem: {
+    flex: 1,
+    alignItems: 'center',
+    gap: 4,
+  },
+  statValue: {
+    fontSize: 20,
+    fontWeight: '700',
+    color: Colors.text,
+  },
+  statLabel: {
+    fontSize: 11,
+    fontWeight: '500',
+    color: Colors.textMuted,
+    textTransform: 'uppercase',
+    letterSpacing: 0.5,
+  },
+  statDivider: {
+    width: 1,
+    height: 36,
+    backgroundColor: Colors.cardBorder,
+  },
+
+  /* Tags */
+  tagsSection: {
+    width: '100%',
+    alignItems: 'center',
+  },
+  tagsLabel: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: Colors.textMuted,
+    textTransform: 'uppercase',
+    letterSpacing: 0.8,
+    marginBottom: 12,
+  },
+  tagsWrap: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    paddingHorizontal: Spacing.lg,
+    justifyContent: 'center',
     gap: Spacing.sm,
-    marginBottom: Spacing.md,
   },
   tag: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
     backgroundColor: Colors.purpleGlow,
     paddingHorizontal: 14,
-    paddingVertical: 6,
+    paddingVertical: 8,
     borderRadius: Radius.full,
     borderWidth: 1,
     borderColor: Colors.purpleBorder,
@@ -270,40 +523,74 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     color: Colors.purple,
   },
-  list: {
-    flex: 1,
-    paddingHorizontal: Spacing.lg,
+
+  /* Publications */
+  pubsSection: {
+    width: '100%',
+    marginTop: 28,
   },
-  listContent: {
-    paddingBottom: Spacing.xl,
+  pubsSectionLabel: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: Colors.textMuted,
+    textTransform: 'uppercase',
+    letterSpacing: 0.8,
+    marginBottom: 12,
+    textAlign: 'center',
   },
-  paperRow: {
+  pubCard: {
     flexDirection: 'row',
     alignItems: 'flex-start',
-    paddingVertical: 7,
-    gap: Spacing.sm + 4,
+    backgroundColor: Colors.card,
+    borderRadius: Radius.md,
+    borderWidth: 1,
+    borderColor: Colors.cardBorder,
+    padding: 12,
+    marginBottom: 8,
+    gap: 10,
   },
-  paperBullet: {
-    width: 5,
-    height: 5,
-    borderRadius: 2.5,
-    backgroundColor: Colors.textDim,
-    marginTop: 8,
+  pubIconWrap: {
+    width: 32,
+    height: 32,
+    borderRadius: 8,
+    backgroundColor: Colors.purpleGlow,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: 2,
   },
-  paperInfo: {
+  pubInfo: {
     flex: 1,
+    gap: 4,
   },
-  paperTitle: {
-    fontSize: 14,
+  pubTitle: {
+    fontSize: 13,
+    fontWeight: '600',
     color: Colors.text,
-    fontWeight: '500',
-    lineHeight: 19,
+    lineHeight: 18,
   },
-  paperMeta: {
-    fontSize: 12,
+  pubMetaRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+  },
+  pubJournal: {
+    fontSize: 11,
     color: Colors.textMuted,
-    marginTop: 1,
+    fontWeight: '500',
   },
+  pubDot: {
+    width: 3,
+    height: 3,
+    borderRadius: 1.5,
+    backgroundColor: Colors.textDim,
+  },
+  pubYear: {
+    fontSize: 11,
+    color: Colors.textDim,
+    fontWeight: '500',
+  },
+
+  /* Bottom CTA */
   bottom: {
     paddingHorizontal: Spacing.lg,
     paddingTop: Spacing.md,

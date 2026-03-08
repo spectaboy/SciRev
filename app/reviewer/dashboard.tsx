@@ -1,4 +1,4 @@
-import { View, Text, StyleSheet, Pressable, ScrollView, Animated } from 'react-native';
+import { View, Text, StyleSheet, Pressable, ScrollView, Animated, Dimensions } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useEffect, useRef } from 'react';
 import { Ionicons } from '@expo/vector-icons';
@@ -7,10 +7,15 @@ import LogoHeader from '../../components/LogoHeader';
 import { Colors, Spacing, Radius } from '../../constants/theme';
 import { demoPapers } from '../../data/demo';
 
+const { width: SCREEN_W } = Dimensions.get('window');
+const CARD_W = SCREEN_W * 0.7;
+const CARD_GAP = 12;
+
 export default function ReviewerDashboardScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const cardAnims = useRef(demoPapers.map(() => new Animated.Value(0))).current;
+  const progressAnim = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
     demoPapers.forEach((_, i) => {
@@ -21,86 +26,109 @@ export default function ReviewerDashboardScreen() {
           friction: 11,
           useNativeDriver: true,
         }).start();
-      }, i * 180 + 200);
+      }, i * 150 + 200);
     });
+
+    setTimeout(() => {
+      Animated.spring(progressAnim, {
+        toValue: 1,
+        tension: 65,
+        friction: 11,
+        useNativeDriver: true,
+      }).start();
+    }, demoPapers.length * 150 + 400);
   }, []);
 
   return (
     <View style={[styles.container, { paddingTop: insets.top }]}>
       <LogoHeader rightIcon="notifications-outline" />
 
-      {/* Greeting */}
-      <View style={styles.greeting}>
-        <Text style={styles.greetingText}>Hi, Wagdi</Text>
-        <Text style={styles.greetingSub}>You have new review matches</Text>
-      </View>
-
       <ScrollView
         style={styles.scroll}
         contentContainerStyle={[styles.scrollContent, { paddingBottom: insets.bottom + Spacing.lg }]}
         showsVerticalScrollIndicator={false}
       >
-        {/* Section label */}
+        {/* Greeting */}
+        <View style={styles.greeting}>
+          <Text style={styles.greetingText}>Hi, Wagdi</Text>
+          <Text style={styles.greetingSub}>You have new review matches</Text>
+        </View>
+
+        {/* Requests section */}
         <View style={styles.sectionRow}>
-          <Text style={styles.sectionLabel}>NEW MATCHES</Text>
+          <Text style={styles.sectionLabel}>REQUESTS</Text>
           <View style={styles.countBadge}>
             <Text style={styles.countText}>{demoPapers.length}</Text>
           </View>
         </View>
 
-        {/* Paper Cards */}
-        {demoPapers.map((paper, i) => (
-          <Animated.View
-            key={paper.id}
-            style={{
-              opacity: cardAnims[i],
-              transform: [
+        {/* Horizontal card scroll */}
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.cardsRow}
+          decelerationRate="fast"
+          snapToInterval={CARD_W + CARD_GAP}
+          snapToAlignment="start"
+        >
+          {demoPapers.map((paper, i) => (
+            <Animated.View
+              key={paper.id}
+              style={[
+                styles.cardWrap,
                 {
-                  translateY: cardAnims[i].interpolate({
-                    inputRange: [0, 1],
-                    outputRange: [24, 0],
-                  }),
+                  opacity: cardAnims[i],
+                  transform: [
+                    {
+                      translateY: cardAnims[i].interpolate({
+                        inputRange: [0, 1],
+                        outputRange: [24, 0],
+                      }),
+                    },
+                    {
+                      scale: cardAnims[i].interpolate({
+                        inputRange: [0, 1],
+                        outputRange: [0.95, 1],
+                      }),
+                    },
+                  ],
                 },
-              ],
-            }}
-          >
-            <Pressable
-              style={({ pressed }) => [styles.card, pressed && styles.cardPressed]}
-              onPress={() => router.push(`/reviewer/paper/${paper.id}`)}
+              ]}
             >
-              {/* Field + Match score row */}
-              <View style={styles.cardTop}>
-                <View style={styles.fieldChip}>
-                  <Ionicons name={paper.fieldIcon as any} size={12} color={Colors.purple} />
-                  <Text style={styles.fieldText}>{paper.field}</Text>
+              <Pressable
+                style={({ pressed }) => [styles.card, pressed && styles.cardPressed]}
+                onPress={() => router.push(`/reviewer/paper/${paper.id}`)}
+              >
+                {/* Field + Match score */}
+                <View style={styles.cardTop}>
+                  <View style={styles.fieldChip}>
+                    <Ionicons name={paper.fieldIcon as any} size={12} color={Colors.purple} />
+                    <Text style={styles.fieldText}>{paper.field}</Text>
+                  </View>
+                  <MatchBadge score={paper.matchScore} />
                 </View>
-                <MatchBadge score={paper.matchScore} />
-              </View>
 
-              {/* Title */}
-              <Text style={styles.cardTitle} numberOfLines={2}>{paper.title}</Text>
-              <Text style={styles.cardJournal}>{paper.journal} · {paper.wordCount.toLocaleString()} words</Text>
+                {/* Title */}
+                <Text style={styles.cardTitle} numberOfLines={3}>{paper.title}</Text>
+                <Text style={styles.cardJournal}>{paper.journal}</Text>
+                <Text style={styles.cardWords}>{paper.wordCount.toLocaleString()} words</Text>
 
-              {/* Stats */}
-              <View style={styles.statsRow}>
-                <View style={styles.statItem}>
-                  <Ionicons name="time-outline" size={14} color={Colors.textMuted} />
-                  <Text style={styles.statText}>{paper.deadline} days</Text>
+                {/* Stats */}
+                <View style={styles.statsRow}>
+                  <View style={styles.statItem}>
+                    <Ionicons name="time-outline" size={13} color={Colors.textMuted} />
+                    <Text style={styles.statText}>{paper.deadline}d</Text>
+                  </View>
+                  <View style={styles.statDot} />
+                  <View style={styles.statItem}>
+                    <Ionicons name="cash-outline" size={13} color={Colors.cta} />
+                    <Text style={[styles.statText, { color: Colors.cta, fontWeight: '700' }]}>
+                      ${paper.compensation}
+                    </Text>
+                  </View>
                 </View>
-                <View style={styles.statDot} />
-                <View style={styles.statItem}>
-                  <Ionicons name="cash-outline" size={14} color={Colors.cta} />
-                  <Text style={[styles.statText, { color: Colors.cta, fontWeight: '700' }]}>
-                    ${paper.compensation}
-                  </Text>
-                </View>
-              </View>
 
-              {/* Buttons */}
-              <View style={styles.cardActions}>
-                <Pressable style={styles.declineBtn}>
-                  <Text style={styles.declineText}>Decline</Text>
-                </Pressable>
+                {/* Action */}
                 <Pressable
                   style={styles.viewBtn}
                   onPress={() => router.push(`/reviewer/paper/${paper.id}`)}
@@ -108,10 +136,40 @@ export default function ReviewerDashboardScreen() {
                   <Text style={styles.viewText}>View Details</Text>
                   <Ionicons name="chevron-forward" size={14} color="#FFF" />
                 </Pressable>
-              </View>
-            </Pressable>
-          </Animated.View>
-        ))}
+              </Pressable>
+            </Animated.View>
+          ))}
+        </ScrollView>
+
+        {/* In Progress section */}
+        <View style={[styles.sectionRow, { marginTop: Spacing.lg }]}>
+          <Text style={styles.sectionLabel}>IN PROGRESS</Text>
+        </View>
+
+        <Animated.View
+          style={{
+            opacity: progressAnim,
+            transform: [
+              {
+                translateY: progressAnim.interpolate({
+                  inputRange: [0, 1],
+                  outputRange: [20, 0],
+                }),
+              },
+            ],
+          }}
+        >
+          <View style={styles.progressCard}>
+            <View style={styles.progressIconWrap}>
+              <Ionicons name="document-text" size={24} color={Colors.purple} />
+            </View>
+            <View style={styles.progressInfo}>
+              <Text style={styles.progressEmpty}>No reviews in progress</Text>
+              <Text style={styles.progressHint}>Accept a request above to get started</Text>
+            </View>
+            <Ionicons name="chevron-forward" size={18} color={Colors.textDim} />
+          </View>
+        </Animated.View>
       </ScrollView>
     </View>
   );
@@ -138,9 +196,17 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: Colors.bg,
   },
+  scroll: {
+    flex: 1,
+  },
+  scrollContent: {
+    gap: 0,
+  },
+
+  /* Greeting */
   greeting: {
     paddingHorizontal: Spacing.lg,
-    marginBottom: Spacing.md,
+    marginBottom: Spacing.lg,
   },
   greetingText: {
     fontSize: 28,
@@ -153,18 +219,14 @@ const styles = StyleSheet.create({
     color: Colors.textSecondary,
     marginTop: 2,
   },
-  scroll: {
-    flex: 1,
-  },
-  scrollContent: {
-    paddingHorizontal: Spacing.lg,
-    gap: Spacing.md,
-  },
+
+  /* Section headers */
   sectionRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.sm,
-    marginBottom: Spacing.xs,
+    paddingHorizontal: Spacing.lg,
+    marginBottom: Spacing.md,
   },
   sectionLabel: {
     fontSize: 11,
@@ -185,12 +247,22 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: '#FFF',
   },
+
+  /* Horizontal cards */
+  cardsRow: {
+    paddingHorizontal: Spacing.lg,
+    gap: CARD_GAP,
+  },
+  cardWrap: {
+    width: CARD_W,
+  },
   card: {
     backgroundColor: Colors.card,
     borderRadius: Radius.lg,
-    padding: Spacing.lg - 2,
+    padding: Spacing.md + 2,
     borderWidth: 1,
     borderColor: Colors.cardBorder,
+    height: '100%',
   },
   cardPressed: {
     backgroundColor: Colors.cardHover,
@@ -233,35 +305,40 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   cardTitle: {
-    fontSize: 17,
+    fontSize: 16,
     fontWeight: '600',
     color: Colors.text,
-    lineHeight: 23,
+    lineHeight: 22,
     letterSpacing: -0.2,
-    marginBottom: 4,
+    marginBottom: 6,
   },
   cardJournal: {
-    fontSize: 13,
+    fontSize: 12,
     color: Colors.textMuted,
-    marginBottom: Spacing.md,
+    fontWeight: '500',
+  },
+  cardWords: {
+    fontSize: 11,
+    color: Colors.textDim,
+    marginBottom: Spacing.sm + 4,
   },
   statsRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Spacing.sm + 2,
-    marginBottom: Spacing.md + 2,
-    paddingVertical: Spacing.sm + 2,
-    paddingHorizontal: Spacing.md,
+    gap: Spacing.sm,
+    marginBottom: Spacing.md,
+    paddingVertical: Spacing.sm,
+    paddingHorizontal: Spacing.sm + 4,
     backgroundColor: 'rgba(255,255,255,0.02)',
-    borderRadius: Radius.md,
+    borderRadius: Radius.sm,
   },
   statItem: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 5,
+    gap: 4,
   },
   statText: {
-    fontSize: 14,
+    fontSize: 13,
     color: Colors.textSecondary,
     fontWeight: '500',
   },
@@ -271,27 +348,8 @@ const styles = StyleSheet.create({
     borderRadius: 1.5,
     backgroundColor: Colors.textDim,
   },
-  cardActions: {
-    flexDirection: 'row',
-    gap: Spacing.sm + 2,
-  },
-  declineBtn: {
-    flex: 1,
-    height: 44,
-    borderRadius: Radius.md,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: 1,
-    borderColor: Colors.cardBorder,
-  },
-  declineText: {
-    fontSize: 15,
-    fontWeight: '500',
-    color: Colors.textMuted,
-  },
   viewBtn: {
-    flex: 1.5,
-    height: 44,
+    height: 40,
     borderRadius: Radius.md,
     flexDirection: 'row',
     alignItems: 'center',
@@ -300,8 +358,42 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.purple,
   },
   viewText: {
-    fontSize: 15,
+    fontSize: 14,
     fontWeight: '600',
     color: '#FFF',
+  },
+
+  /* In Progress */
+  progressCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: Colors.card,
+    borderRadius: Radius.lg,
+    borderWidth: 1,
+    borderColor: Colors.cardBorder,
+    marginHorizontal: Spacing.lg,
+    padding: Spacing.md + 2,
+    gap: Spacing.md,
+  },
+  progressIconWrap: {
+    width: 48,
+    height: 48,
+    borderRadius: 12,
+    backgroundColor: Colors.purpleGlow,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  progressInfo: {
+    flex: 1,
+  },
+  progressEmpty: {
+    fontSize: 15,
+    fontWeight: '600',
+    color: Colors.text,
+    marginBottom: 2,
+  },
+  progressHint: {
+    fontSize: 13,
+    color: Colors.textMuted,
   },
 });
