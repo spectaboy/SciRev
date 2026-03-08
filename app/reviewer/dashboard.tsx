@@ -1,6 +1,6 @@
-import { View, Text, StyleSheet, Pressable, ScrollView, Animated, Dimensions } from 'react-native';
-import { useRouter } from 'expo-router';
-import { useEffect, useRef } from 'react';
+import { View, Text, StyleSheet, Pressable, ScrollView, Animated, Dimensions, AppState } from 'react-native';
+import { useRouter, useLocalSearchParams } from 'expo-router';
+import { useEffect, useRef, useState } from 'react';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import LogoHeader from '../../components/LogoHeader';
@@ -13,11 +13,50 @@ const CARD_GAP = 12;
 
 export default function ReviewerDashboardScreen() {
   const router = useRouter();
+  const params = useLocalSearchParams<{ hasRequests?: string }>();
   const insets = useSafeAreaInsets();
+  const [hasRequests, setHasRequests] = useState(params.hasRequests === '1');
   const cardAnims = useRef(demoPapers.map(() => new Animated.Value(0))).current;
   const progressAnim = useRef(new Animated.Value(0)).current;
+  const emptyFade = useRef(new Animated.Value(0)).current;
+  const readyToReveal = useRef(false);
 
+  // Empty state: start a 5s timer, then reveal when user comes back or timer completes
   useEffect(() => {
+    if (hasRequests) return;
+
+    Animated.timing(emptyFade, {
+      toValue: 1,
+      duration: 600,
+      useNativeDriver: true,
+    }).start();
+
+    // After 5 seconds, mark ready — reveal on next app foreground or immediately if still active
+    const timer = setTimeout(() => {
+      readyToReveal.current = true;
+      // If user is still looking at the app, reveal after a beat
+      if (AppState.currentState === 'active') {
+        setTimeout(() => revealRequests(), 500);
+      }
+    }, 5000);
+
+    // When user comes back from background, reveal if ready
+    const appSub = AppState.addEventListener('change', (state) => {
+      if (state === 'active' && readyToReveal.current) {
+        setTimeout(() => revealRequests(), 300);
+      }
+    });
+
+    return () => {
+      clearTimeout(timer);
+      appSub.remove();
+    };
+  }, [hasRequests]);
+
+  // Animate cards when requests appear
+  useEffect(() => {
+    if (!hasRequests) return;
+
     demoPapers.forEach((_, i) => {
       setTimeout(() => {
         Animated.spring(cardAnims[i], {
@@ -37,8 +76,62 @@ export default function ReviewerDashboardScreen() {
         useNativeDriver: true,
       }).start();
     }, demoPapers.length * 150 + 400);
-  }, []);
+  }, [hasRequests]);
 
+  const revealRequests = () => {
+    setHasRequests(true);
+  };
+
+  // ─── EMPTY STATE ───
+  if (!hasRequests) {
+    return (
+      <View style={[styles.container, { paddingTop: insets.top }]}>
+        <LogoHeader rightIcon="notifications-outline" />
+
+        <Animated.View style={[styles.emptyWrap, { opacity: emptyFade }]}>
+          {/* Logo */}
+          <View style={styles.emptyLogoWrap}>
+            <View style={styles.emptyLogoRing}>
+              <Ionicons name="person" size={36} color={Colors.purple} />
+            </View>
+          </View>
+
+          <Text style={styles.emptyGreeting}>Welcome, Wagdi!</Text>
+          <Text style={styles.emptyTitle}>Your profile is ready</Text>
+          <Text style={styles.emptySub}>
+            We're matching you with papers that fit your expertise. You'll be notified when new review requests arrive.
+          </Text>
+
+          {/* Empty sections preview */}
+          <View style={styles.emptySection}>
+            <View style={styles.sectionRow}>
+              <Text style={styles.sectionLabel}>REQUESTS</Text>
+              <View style={[styles.countBadge, { backgroundColor: Colors.textDim }]}>
+                <Text style={styles.countText}>0</Text>
+              </View>
+            </View>
+            <View style={styles.emptyCard}>
+              <Ionicons name="mail-outline" size={28} color={Colors.textDim} />
+              <Text style={styles.emptyCardText}>No requests yet</Text>
+              <Text style={styles.emptyCardHint}>Review requests will appear here</Text>
+            </View>
+          </View>
+
+          <View style={styles.emptySection}>
+            <View style={styles.sectionRow}>
+              <Text style={styles.sectionLabel}>IN PROGRESS</Text>
+            </View>
+            <View style={styles.emptyCard}>
+              <Ionicons name="document-text-outline" size={28} color={Colors.textDim} />
+              <Text style={styles.emptyCardText}>No reviews in progress</Text>
+            </View>
+          </View>
+        </Animated.View>
+      </View>
+    );
+  }
+
+  // ─── POPULATED STATE (after notification) ───
   return (
     <View style={[styles.container, { paddingTop: insets.top }]}>
       <LogoHeader rightIcon="notifications-outline" />
@@ -203,7 +296,73 @@ const styles = StyleSheet.create({
     gap: 0,
   },
 
-  /* Greeting */
+  /* ─── Empty state ─── */
+  emptyWrap: {
+    flex: 1,
+    paddingHorizontal: Spacing.lg,
+    paddingTop: Spacing.lg,
+  },
+  emptyLogoWrap: {
+    alignItems: 'center',
+    marginBottom: Spacing.lg,
+  },
+  emptyLogoRing: {
+    width: 80,
+    height: 80,
+    borderRadius: 40,
+    borderWidth: 2,
+    borderColor: Colors.purpleBorder,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: Colors.card,
+  },
+  emptyGreeting: {
+    fontSize: 24,
+    fontWeight: '700',
+    color: Colors.text,
+    textAlign: 'center',
+    marginBottom: 4,
+  },
+  emptyTitle: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: Colors.success,
+    textAlign: 'center',
+    marginBottom: Spacing.sm,
+  },
+  emptySub: {
+    fontSize: 14,
+    color: Colors.textMuted,
+    textAlign: 'center',
+    lineHeight: 20,
+    marginBottom: Spacing.xl,
+    paddingHorizontal: Spacing.md,
+  },
+  emptySection: {
+    marginBottom: Spacing.lg,
+  },
+  emptyCard: {
+    backgroundColor: Colors.card,
+    borderRadius: Radius.lg,
+    borderWidth: 1,
+    borderColor: Colors.cardBorder,
+    borderStyle: 'dashed',
+    paddingVertical: Spacing.xl,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+  },
+  emptyCardText: {
+    fontSize: 15,
+    fontWeight: '600',
+    color: Colors.textMuted,
+  },
+  emptyCardHint: {
+    fontSize: 13,
+    color: Colors.textDim,
+  },
+
+  /* ─── Greeting ─── */
   greeting: {
     paddingHorizontal: Spacing.lg,
     marginBottom: Spacing.lg,
